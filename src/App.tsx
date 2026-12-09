@@ -10,6 +10,7 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { MoreScreen, AboutScreen } from './screens/MoreScreen';
 import { NotificationsScreen } from './screens/NotificationsScreen';
 import { PushPrompt } from './components/PushPrompt';
+import { RatePrompt } from './components/RatePrompt';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { initAds, setBannerVisible, subscribeBanner } from './services/ads';
 
@@ -110,6 +111,7 @@ const Shell: React.FC = () => {
       <BannerSlot active={!top && tab === 'markets'} />
       <BottomNav />
       <PushPrompt />
+      <RatePrompt />
       <UpdatePrompt />
     </div>
   );
