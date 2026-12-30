@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { blockBanner } from '../services/ads';
 
 const CONFIG_URL = 'https://raw.githubusercontent.com/diaacylan/diaa/master/app-config.json';
 const SNOOZE_KEY = 'dolariraq_update_snooze';
@@ -74,6 +75,11 @@ export const UpdatePrompt: React.FC = () => {
       handle.current?.remove();
     };
   }, []);
+
+  useEffect(() => {
+    blockBanner('UpdatePrompt', mode !== 'idle');
+    return () => blockBanner('UpdatePrompt', false);
+  }, [mode]);
 
   if (mode === 'idle') return null;
 
