@@ -7,6 +7,6 @@
     "cooldownMin": 30,
     "maxPerDay": 6,
     "skipFirstLaunch": true,
-    "banner": true
+    "banner": false
   }
 }
