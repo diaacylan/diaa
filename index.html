@@ -6,6 +6,18 @@
     <title>دولار العراق</title>
     <meta name="description" content="أسعار صرف الدولار والذهب في العراق لحظة بلحظة" />
     <meta name="theme-color" content="#0B7A4B" />
+    <script>
+      // محرّكات أقدم من Chromium 84 لا تدعم gap داخل flex
+      (function () {
+        var f = document.createElement('div');
+        f.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+        f.appendChild(document.createElement('div'));
+        f.appendChild(document.createElement('div'));
+        document.documentElement.appendChild(f);
+        if (f.scrollHeight !== 1) document.documentElement.className += ' no-flex-gap';
+        f.remove();
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/icon.png" />
   </head>
   <body>

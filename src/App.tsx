@@ -63,22 +63,36 @@ const renderRoute = (r: Route, back: () => boolean) => {
 /** فراغ بين البنر وشريط التنقل (dp) — سياسة AdMob: لا بنر ملاصق للأزرار لتفادي النقر بالخطأ. */
 const BANNER_GAP = 12;
 
+/**
+ * الهامش السفلي للبنر، أو null إن لم يكن التخطيط سليماً (مثلاً محرّك قديم لم يطبّق التنسيق).
+ * عندها لا نعرض البنر إطلاقاً، لأنه طبقة فوق الصفحة وقد يغطي المحتوى أو الأزرار.
+ */
+export const bannerMarginFor = (nav: Element | null): number | null => {
+  if (!nav) return null;
+  const cs = getComputedStyle(nav);
+  const box = nav.getBoundingClientRect();
+  const atBottom = Math.abs(window.innerHeight - box.bottom) <= 2;
+  const noPageScroll = document.documentElement.scrollHeight <= window.innerHeight + 2;
+  if (cs.display !== 'grid' || !atBottom || !noPageScroll || box.height < 40) return null;
+  return box.height - (parseFloat(cs.paddingBottom) || 0) + BANNER_GAP; // الإضافة نفسها تضيف هامش الحافة الآمنة
+};
+
 /** مساحة البنر: شريط صغير فوق شريط التنقل في شاشة الأسواق فقط، لا يغطي أي محتوى. */
 const BannerSlot: React.FC<{ active: boolean }> = ({ active }) => {
   const [h, setH] = useState(0);
   useEffect(() => subscribeBanner(setH), []);
   useEffect(() => {
-    const nav = document.querySelector('nav[aria-label="التنقل الرئيسي"]');
-    let margin = 0;
-    if (nav) {
-      const pb = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
-      margin = nav.getBoundingClientRect().height - pb + BANNER_GAP; // الإضافة نفسها تضيف هامش الحافة الآمنة
-    }
-    setBannerVisible(active, margin);
+    const check = () => {
+      const margin = bannerMarginFor(document.querySelector('nav[aria-label="التنقل الرئيسي"]'));
+      setBannerVisible(active && margin !== null, margin ?? 0);
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
   }, [active]);
   if (!active || h <= 0) return null;
   return (
-    <div className="shrink-0 border-t border-line bg-surface" style={{ height: h + 16 + BANNER_GAP }}>
+    <div data-banner-slot className="shrink-0 border-t border-line bg-surface" style={{ height: h + 16 + BANNER_GAP }}>
       <div className="h-4 text-center text-[10px] leading-4 text-muted">إعلان</div>
     </div>
   );

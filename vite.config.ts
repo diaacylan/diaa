@@ -2,13 +2,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
+import { legacyCss } from './legacy-css';
 
 export default defineConfig(() => {
   return {
     define: {
       __BUILD__: JSON.stringify((process.env.GITHUB_SHA || 'dev').slice(0, 7)),
     },
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), legacyCss()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

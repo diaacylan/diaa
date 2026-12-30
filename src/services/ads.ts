@@ -54,7 +54,7 @@ async function loadCfg(): Promise<AdsCfg> {
 }
 
 
-/* ---------- البنر (إعلان ثابت أسفل الصفحة الرئيسية، فوق شريط التنقل) ---------- */
+/* ---------- البنر (إعلان ثابت أسفل شاشة الأسواق، فوق شريط التنقل) ---------- */
 type BannerState = 'none' | 'visible' | 'hidden';
 let adsReady = false;
 let bannerEnabled = true;
@@ -62,7 +62,9 @@ let bannerState: BannerState = 'none';
 let bannerHeight = 0;
 let bannerWanted = false;
 let bannerMargin = 0;
-let bannerBusy = false;
+let bannerRun: Promise<void> | null = null;
+let bannerDirty = false;
+const bannerBlockers = new Set<string>(); // نوافذ مفتوحة يجب ألا يغطيها البنر
 let appOpenActive = false; // إعلان الفتح قيد العرض: البنر مخفي
 const bannerListeners = new Set<(h: number) => void>();
 const setBannerHeight = (h: number) => {
@@ -77,18 +79,30 @@ export function subscribeBanner(l: (h: number) => void): () => void {
   return () => void bannerListeners.delete(l);
 }
 
-async function syncBanner(): Promise<void> {
-  if (bannerBusy) return;
-  bannerBusy = true;
-  try {
-    if (!adsReady || !bannerEnabled || !BANNER_ID) {
-      if (bannerHeight !== 0) setBannerHeight(0);
-      return;
+/** يطابق حالة البنر مع المطلوب. أي تغيير أثناء التنفيذ يُعاد تطبيقه ولا يضيع. */
+function syncBanner(): Promise<void> {
+  bannerDirty = true;
+  bannerRun ??= (async () => {
+    try {
+      while (bannerDirty) {
+        bannerDirty = false;
+        await applyBanner();
+      }
+    } finally {
+      bannerRun = null;
     }
+  })();
+  return bannerRun;
+}
+
+async function applyBanner(): Promise<void> {
+  if (!adsReady || !bannerEnabled || !BANNER_ID) return;
+  try {
     const { AdMob, BannerAdSize, BannerAdPosition } = await import('@capacitor-community/admob');
-    // سياسة AdMob: لا يظهر إعلان الفتح فوق بنر، لذلك نخفي البنر أثناء عرضه
-    const wanted = bannerWanted && !appOpenActive;
+    // سياسة AdMob: لا يظهر إعلان الفتح فوق بنر، ولا يغطي البنر نافذة مفتوحة
+    const wanted = bannerWanted && !appOpenActive && bannerBlockers.size === 0;
     if (wanted && bannerState === 'none') {
+      bannerState = 'visible';
       await AdMob.showBanner({
         adId: BANNER_ID,
         adSize: BannerAdSize.ADAPTIVE_BANNER,
@@ -96,20 +110,25 @@ async function syncBanner(): Promise<void> {
         margin: bannerMargin,
         isTesting: ADS.test,
       });
-      bannerState = 'visible';
     } else if (wanted && bannerState === 'hidden') {
-      await AdMob.resumeBanner();
       bannerState = 'visible';
+      await AdMob.resumeBanner();
     } else if (!wanted && bannerState === 'visible') {
-      await AdMob.hideBanner();
       bannerState = 'hidden';
-      setBannerHeight(0);
+      await AdMob.hideBanner();
     }
   } catch {
+    bannerState = 'none';
     setBannerHeight(0);
-  } finally {
-    bannerBusy = false;
+    try { await (await import('@capacitor-community/admob')).AdMob.removeBanner(); } catch {}
   }
+}
+
+/** نافذة منبثقة مفتوحة: نخفي البنر حتى تُغلق. */
+export function blockBanner(key: string, blocked: boolean): void {
+  if (blocked) bannerBlockers.add(key);
+  else bannerBlockers.delete(key);
+  void syncBanner();
 }
 
 /** تُستدعى من الواجهة: هل يجب أن يظهر البنر الآن، وكم الهامش السفلي (dp) ليجلس فوق شريط التنقل. */
@@ -152,9 +171,14 @@ export async function initAds(): Promise<void> {
     bannerEnabled = cfg.banner;
     const { BannerAdPluginEvents } = await import('@capacitor-community/admob');
     await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (info) => {
-      if (bannerState === 'visible') setBannerHeight(Math.round(info.height || 0));
+      // نحجز المساحة دائماً كما تبلغ بها الإضافة (قد يصل الحدث قبل اكتمال الأمر)
+      setBannerHeight(Math.ceil(info.height || 0));
     });
-    await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => setBannerHeight(0));
+    await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
+      // الإضافة أزالت البنر: نبدأ من جديد عند الزيارة القادمة
+      bannerState = 'none';
+      setBannerHeight(0);
+    });
     adsReady = true;
     void syncBanner();
 

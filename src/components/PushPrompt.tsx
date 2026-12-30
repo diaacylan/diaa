@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { enablePush, getPushState, loadSaved, markAsked } from '../services/push';
+import { blockBanner } from '../services/ads';
 
 /** نافذة تظهر مرة واحدة عند أول فتح لطلب تفعيل الإشعارات */
 export const PushPrompt: React.FC = () => {
@@ -18,6 +19,11 @@ export const PushPrompt: React.FC = () => {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    blockBanner('PushPrompt', show);
+    return () => blockBanner('PushPrompt', false);
+  }, [show]);
 
   if (!show) return null;
 
